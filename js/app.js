@@ -140,6 +140,17 @@
     return pool.slice(0, size);
   }
 
+  function saveActiveSession() {
+    if (!state.queue || state.queue.length === 0) return;
+    window.SpellStorage.saveSession({
+      queue: state.queue,
+      index: state.index,
+      sessionCorrect: state.sessionCorrect,
+      sessionAnswered: state.sessionAnswered,
+      label: $("session-label")?.textContent || ""
+    });
+  }
+
   function startSession(customQueue = null, label = null) {
     state.queue = customQueue || buildQueueFromControls();
     state.index = 0;
@@ -153,6 +164,7 @@
     }
 
     $("session-label").textContent = label || `Active session · ${state.queue.length} words`;
+    saveActiveSession();
     loadCurrentWord();
     updateSessionProgress();
   }
@@ -298,6 +310,7 @@
     if (isCorrect) state.sessionCorrect += 1;
 
     window.SpellStorage.recordAttempt(target, isCorrect, typed);
+    saveActiveSession();
     updateHeaderStats();
     updateSessionProgress();
 
@@ -334,8 +347,10 @@
   function nextWord() {
     if (state.index < state.queue.length - 1) {
       state.index += 1;
+      saveActiveSession();
       loadCurrentWord();
     } else {
+      window.SpellStorage.clearSession();
       showToast(`Finished all ${state.queue.length} words! Score: ${state.sessionCorrect}/${state.sessionAnswered}`);
       $("session-label").textContent = `Session complete · ${state.sessionCorrect}/${state.sessionAnswered} correct`;
     }
@@ -893,8 +908,27 @@
       }
     });
 
-    // Start initial session automatically
-    startSession();
+    document.addEventListener("spellbee:storageready", () => {
+      updateHeaderStats();
+      updateFetchProgress();
+    });
+
+    // Restore saved quiz session after hard refresh (or start fresh if none exists)
+    window.SpellStorage.ready().then(() => {
+      const saved = window.SpellStorage.getSession();
+      if (saved && Array.isArray(saved.queue) && saved.queue.length > 0 && saved.index < saved.queue.length) {
+        state.queue = saved.queue;
+        state.index = saved.index;
+        state.sessionCorrect = saved.sessionCorrect || 0;
+        state.sessionAnswered = saved.sessionAnswered || 0;
+        $("session-label").textContent = saved.label || `Resumed session · ${state.queue.length} words`;
+        updateHeaderStats();
+        updateSessionProgress();
+        loadCurrentWord();
+      } else {
+        startSession();
+      }
+    });
   }
 
   document.addEventListener("DOMContentLoaded", init);
