@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpellBee Studio — Voice Dictation & Revision Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">SB</div>
+        <div>
+          <h1>SpellBee Studio</h1>
+          <p class="subtitle">Kenbridge School Kalaburagi · Grades IX–XII · <span id="total-words-badge">1,538</span> words</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Main navigation">
+        <button class="nav-tab active" data-tab="quiz" role="tab" aria-selected="true">
+          <span class="tab-icon">🎙️</span> Quiz Stage
+        </button>
+        <button class="nav-tab" data-tab="revise" role="tab" aria-selected="false">
+          <span class="tab-icon">🔁</span> Revision Lab
+          <span class="nav-pill" id="missed-count-pill">0</span>
+        </button>
+        <button class="nav-tab" data-tab="explorer" role="tab" aria-selected="false">
+          <span class="tab-icon">📚</span> Word Bank
+        </button>
+        <button class="nav-tab" data-tab="stats" role="tab" aria-selected="false">
+          <span class="tab-icon">📊</span> Progress
+        </button>
+      </nav>
+
+      <div class="topbar-stats">
+        <div class="mini-stat" title="Current streak">
+          <span class="mini-stat-value" id="hdr-streak">0</span>
+          <span class="mini-stat-label">Streak 🔥</span>
+        </div>
+        <div class="mini-stat" title="Words mastered">
+          <span class="mini-stat-value" id="hdr-mastered">0</span>
+          <span class="mini-stat-label">Mastered</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: QUIZ STAGE ==================== -->
+      <section id="tab-quiz" class="tab-panel active">
+        <!-- Session Setup Strip -->
+        <div class="card session-strip">
+          <div class="session-controls">
+            <div class="control-group">
+              <label for="quiz-mode">Mode</label>
+              <select id="quiz-mode">
+                <option value="all">All Words (Random)</option>
+                <option value="sequential">All Words (In Order #1–1540)</option>
+                <option value="unseen">Unseen Words Only</option>
+                <option value="missed">Revise Missed Words</option>
+                <option value="bookmarked">Bookmarked / Hard Words</option>
+                <option value="letter">By Starting Letter</option>
+                <option value="range">Custom # Range</option>
+              </select>
+            </div>
+
+            <div class="control-group hidden" id="letter-filter-group">
+              <label for="quiz-letter">Letter</label>
+              <select id="quiz-letter"></select>
+            </div>
+
+            <div class="control-group hidden" id="range-filter-group">
+              <label>Range (#)</label>
+              <div class="range-inputs">
+                <input type="number" id="range-start" min="1" max="1540" value="1" />
+                <span>to</span>
+                <input type="number" id="range-end" min="1" max="1540" value="100" />
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label for="session-size">Length</label>
+              <select id="session-size">
+                <option value="10">10 words</option>
+                <option value="20" selected>20 words</option>
+                <option value="50">50 words</option>
+                <option value="100">100 words</option>
+                <option value="9999">Full list</option>
+              </select>
+            </div>
+
+            <button class="btn btn-primary" id="btn-start-session">Start / Restart Quiz</button>
+          </div>
+
+          <div class="session-progress-wrap">
+            <div class="session-progress-meta">
+              <span id="session-label">Ready to practice</span>
+              <span id="session-score">0 / 0 correct</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="session-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiz Grid: Stage + Judge Chat -->
+        <div class="quiz-layout">
+          <!-- Left: Dictation Stage -->
+          <div class="card stage-card">
+            <div class="stage-top">
+              <div class="word-meta-badges">
+                <span class="badge" id="q-serial">#—</span>
+                <span class="badge badge-soft" id="q-count">— / —</span>
+                <span class="badge badge-soft" id="q-pos-badge">Ready</span>
+              </div>
+              <div class="stage-top-actions">
+                <button class="icon-btn" id="btn-bookmark" title="Bookmark this word">☆</button>
+                <button class="icon-btn" id="btn-skip" title="Skip to next word">⏭</button>
+              </div>
+            </div>
+
+            <!-- Voice Prompt Area -->
+            <div class="voice-stage">
+              <button class="speak-orb" id="btn-speak" title="Hear the word (Shortcut: Ctrl+R or Alt+P)">
+                <span class="orb-icon">🔊</span>
+                <span class="orb-label">Hear Word</span>
+              </button>
+              <div class="voice-secondary">
+                <button class="btn btn-ghost btn-sm" id="btn-speak-slow">🐢 Say Slowly</button>
+                <button class="btn btn-ghost btn-sm" id="btn-show-hint">💡 First Letter Hint</button>
+                <label class="toggle-chip" title="Automatically speak each new word">
+                  <input type="checkbox" id="chk-autospeak" checked />
+                  <span>Auto-speak</span>
+                </label>
+              </div>
+              <p class="hint-line" id="hint-line"></p>
+            </div>
+
+            <!-- Spelling Input -->
+            <form id="spelling-form" class="spelling-form" autocomplete="off">
+              <label for="spelling-input" class="sr-only">Type the spelling of the word</label>
+              <div class="input-row">
+                <input
+                  type="text"
+                  id="spelling-input"
+                  placeholder="Listen carefully and type the spelling..."
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                />
+                <button type="submit" class="btn btn-primary btn-lg" id="btn-check">Check</button>
+                <button type="button" class="btn btn-success btn-lg hidden" id="btn-next">Next →</button>
+              </div>
+              <p class="shortcut-hint">
+                Press <kbd>Enter</kbd> to check / next · <kbd>Alt+P</kbd> to replay · <kbd>Alt+M</kbd> meaning · <kbd>Alt+O</kbd> origin
+              </p>
+            </form>
+
+            <!-- Instant Result Card -->
+            <div id="result-card" class="result-card hidden">
+              <div class="result-banner" id="result-banner">
+                <span id="result-icon">✅</span>
+                <div>
+                  <strong id="result-title">Correct!</strong>
+                  <p id="result-subtitle"></p>
+                </div>
+              </div>
+
+              <div class="diff-box" id="diff-box"></div>
+
+              <div class="reveal-details">
+                <div class="reveal-word-row">
+                  <span class="reveal-word" id="reveal-word"></span>
+                  <span class="reveal-phonetic" id="reveal-phonetic"></span>
+                  <span class="badge badge-soft" id="reveal-pos"></span>
+                </div>
+                <div class="reveal-grid">
+                  <div class="info-block">
+                    <h4>Meaning</h4>
+                    <p id="reveal-meaning">—</p>
+                  </div>
+                  <div class="info-block">
+                    <h4>Origin / Etymology</h4>
+                    <p id="reveal-origin">—</p>
+                  </div>
+                  <div class="info-block full-width" id="reveal-example-wrap">
+                    <h4>Example Sentence</h4>
+                    <p id="reveal-example">—</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="result-actions">
+                <button class="btn btn-ghost btn-sm" id="btn-mark-mastered">✓ Mark Mastered</button>
+                <button class="btn btn-ghost btn-sm" id="btn-retry-word">↻ Spell Again</button>
+                <button class="btn btn-primary btn-sm" id="btn-next-bottom">Next Word →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Judge Assistant -->
+          <aside class="card judge-card">
+            <div class="judge-header">
+              <div>
+                <h3>Spelling Bee Judge</h3>
+                <p>Ask for meaning, origin, sentence, or part of speech before you spell.</p>
+              </div>
+              <label class="toggle-chip" title="Judge speaks answers aloud">
+                <input type="checkbox" id="chk-judge-voice" checked />
+                <span>Voice</span>
+              </label>
+            </div>
+
+            <div class="judge-quick-btns">
+              <button class="chip-btn" data-ask="meaning">📖 Meaning</button>
+              <button class="chip-btn" data-ask="origin">🌍 Origin</button>
+              <button class="chip-btn" data-ask="sentence">💬 Sentence</button>
+              <button class="chip-btn" data-ask="pos">🏷️ Part of speech</button>
+              <button class="chip-btn" data-ask="length">🔢 Letter count</button>
+              <button class="chip-btn" data-ask="repeat">🔊 Repeat</button>
+            </div>
+
+            <div class="judge-log" id="judge-log" aria-live="polite">
+              <div class="chat-msg judge">
+                <span class="chat-role">Judge</span>
+                <p>Welcome to the stage! Click <strong>Hear Word</strong> to begin, and ask me anytime for the <em>meaning</em>, <em>origin</em>, <em>sentence</em>, or <em>part of speech</em>. I'll mask the word so I don't spoil the spelling!</p>
+              </div>
+            </div>
+
+            <form id="judge-form" class="judge-form">
+              <input
+                type="text"
+                id="judge-input"
+                placeholder='Ask: "What is the origin?"'
+                autocomplete="off"
+              />
+              <button type="button" class="icon-btn mic-btn" id="btn-mic" title="Ask using your microphone">🎤</button>
+              <button type="submit" class="btn btn-primary btn-sm">Ask</button>
+            </form>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: REVISION LAB ==================== -->
+      <section id="tab-revise" class="tab-panel">
+        <div class="revision-summary-grid">
+          <div class="card stat-card">
+            <span class="stat-label">Missed / To Revise</span>
+            <strong class="stat-value danger" id="rev-missed-count">0</strong>
+            <button class="btn btn-primary btn-sm" id="btn-quiz-missed">Quiz Missed Words</button>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Bookmarked / Hard</span>
+            <strong class="stat-value warn" id="rev-bookmarked-count">0</strong>
+            <button class="btn btn-ghost btn-sm" id="btn-quiz-bookmarked">Quiz Bookmarked</button>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Mastered</span>
+            <strong class="stat-value success" id="rev-mastered-count">0</strong>
+            <span class="stat-sub" id="rev-mastered-pct">0% of 1,538</span>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Cached Meanings</span>
+            <strong class="stat-value" id="rev-cached-count">0</strong>
+            <button class="btn btn-ghost btn-sm" id="btn-go-fetch">Fetch More →</button>
+          </div>
+        </div>
+
+        <!-- Flashcard Revision Stage -->
+        <div class="card flashcard-section">
+          <div class="section-head">
+            <div>
+              <h2>Flashcard Revision</h2>
+              <p>Review spelled words with meanings, origins, and voice playback.</p>
+            </div>
+            <div class="inline-controls">
+              <select id="fc-source">
+                <option value="missed">Missed Words</option>
+                <option value="bookmarked">Bookmarked Words</option>
+                <option value="mastered">Mastered Words</option>
+                <option value="all">All Words</option>
+              </select>
+              <button class="btn btn-ghost btn-sm" id="btn-fc-speak">🔊 Speak</button>
+              <button class="btn btn-ghost btn-sm" id="btn-fc-prev">← Prev</button>
+              <button class="btn btn-ghost btn-sm" id="btn-fc-next">Next →</button>
+            </div>
+          </div>
+
+          <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Click to flip flashcard">
+            <div class="flashcard-inner">
+              <div class="flashcard-face flashcard-front">
+                <span class="badge badge-soft" id="fc-badge">Front</span>
+                <div class="fc-word" id="fc-word">No words here yet</div>
+                <p class="fc-phonetic" id="fc-phonetic"></p>
+                <p class="fc-tap-hint">Click card or press Space to reveal meaning & origin</p>
+              </div>
+              <div class="flashcard-face flashcard-back">
+                <span class="badge badge-soft" id="fc-back-pos">Meaning & Origin</span>
+                <div class="fc-word-small" id="fc-word-back"></div>
+                <div class="fc-details">
+                  <div>
+                    <strong>Meaning:</strong> <span id="fc-meaning">—</span>
+                  </div>
+                  <div>
+                    <strong>Origin:</strong> <span id="fc-origin">—</span>
+                  </div>
+                  <div>
+                    <strong>Example:</strong> <span id="fc-example">—</span>
+                  </div>
+                </div>
+                <div class="fc-actions">
+                  <button class="btn btn-success btn-sm" id="btn-fc-master">✓ Mark Mastered</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-fc-bookmark">★ Bookmark</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="fc-counter" id="fc-counter">0 / 0</p>
+        </div>
+
+        <!-- Missed Words List -->
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>Words You Spelled Incorrectly</h2>
+              <p>Keep practicing until they move to Mastered.</p>
+            </div>
+          </div>
+          <div id="missed-list" class="word-chip-list empty-state">
+            No missed words yet. Start a quiz to build your revision list!
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: WORD BANK / EXPLORER ==================== -->
+      <section id="tab-explorer" class="tab-panel">
+        <div class="card fetcher-card">
+          <div class="fetcher-info">
+            <h3>Offline Meaning & Origin Cache</h3>
+            <p>
+              SpellBee Studio fetches real definitions &amp; etymologies on demand from <strong>Free Dictionary API</strong> and <strong>Wiktionary</strong> and caches them in your browser.
+              You can also batch-fetch words ahead of time so they load instantaneously!
+            </p>
+            <div class="progress-bar">
+              <div class="progress-fill" id="fetch-progress-fill" style="width: 0%"></div>
+            </div>
+            <p class="fetch-status" id="fetch-status">0 of 1,538 words cached locally.</p>
+          </div>
+          <div class="fetcher-actions">
+            <select id="fetch-batch-size">
+              <option value="25">Next 25 uncached</option>
+              <option value="50" selected>Next 50 uncached</option>
+              <option value="100">Next 100 uncached</option>
+              <option value="250">Next 250 uncached</option>
+              <option value="9999">All remaining</option>
+            </select>
+            <button class="btn btn-primary" id="btn-batch-fetch">Fetch Meanings &amp; Origins</button>
+            <button class="btn btn-ghost hidden" id="btn-stop-fetch">Stop</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="explorer-toolbar">
+            <input type="search" id="explorer-search" placeholder="Search any of the 1,538 words..." />
+            <select id="explorer-letter">
+              <option value="ALL">All Letters</option>
+            </select>
+            <select id="explorer-status">
+              <option value="all">All Status</option>
+              <option value="mastered">Mastered</option>
+              <option value="missed">Missed / Needs Review</option>
+              <option value="bookmarked">Bookmarked</option>
+              <option value="unseen">Unseen</option>
+              <option value="cached">Has Meaning &amp; Origin</option>
+            </select>
+            <span class="badge badge-soft" id="explorer-count">1,538 words</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="word-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Word</th>
+                  <th>Status</th>
+                  <th>Meaning (preview)</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="explorer-tbody"></tbody>
+            </table>
+          </div>
+          <div class="pagination" id="explorer-pagination"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: PROGRESS & SETTINGS ==================== -->
+      <section id="tab-stats" class="tab-panel">
+        <div class="revision-summary-grid">
+          <div class="card stat-card">
+            <span class="stat-label">Total Attempts</span>
+            <strong class="stat-value" id="st-attempts">0</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Accuracy</span>
+            <strong class="stat-value success" id="st-accuracy">0%</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Current Streak</span>
+            <strong class="stat-value" id="st-streak">0</strong>
+          </div>
+          <div class="card stat-card">
+            <span class="stat-label">Best Streak</span>
+            <strong class="stat-value warn" id="st-best-streak">0</strong>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Mastery by Letter</h3>
+            <p class="card-sub">Track which letters of the word list need more focus.</p>
+            <div class="letter-bars" id="letter-bars"></div>
+          </div>
+
+          <div class="card">
+            <h3>Voice &amp; App Settings</h3>
+            <div class="settings-form">
+              <div class="setting-row">
+                <label for="voice-select">Dictation Voice</label>
+                <select id="voice-select"></select>
+              </div>
+              <div class="setting-row">
+                <label for="rate-range">Normal Speech Speed: <span id="rate-val">0.90x</span></label>
+                <input type="range" id="rate-range" min="0.55" max="1.25" step="0.05" value="0.90" />
+              </div>
+              <div class="setting-row">
+                <label class="toggle-line">
+                  <input type="checkbox" id="chk-sound-fx" checked />
+                  <span>Play sound chimes for right / wrong answers</span>
+                </label>
+              </div>
+              <div class="setting-row">
+                <button class="btn btn-ghost btn-sm" id="btn-test-voice">🔊 Test Selected Voice</button>
+              </div>
+              <hr />
+              <h4>Backup &amp; Reset</h4>
+              <div class="btn-row">
+                <button class="btn btn-ghost btn-sm" id="btn-export-data">⬇ Export Progress &amp; Cache</button>
+                <label class="btn btn-ghost btn-sm file-btn">
+                  ⬆ Import Backup
+                  <input type="file" id="input-import-data" accept="application/json" hidden />
+                </label>
+                <button class="btn btn-danger btn-sm" id="btn-reset-progress">Reset Progress</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Word Detail Modal -->
+    <div class="modal-backdrop hidden" id="word-modal" role="dialog" aria-modal="true" aria-labelledby="modal-word-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <span class="badge badge-soft" id="modal-serial">#—</span>
+            <h2 id="modal-word-title">Word</h2>
+            <p class="modal-phonetic" id="modal-phonetic"></p>
+          </div>
+          <button class="icon-btn" id="btn-close-modal" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="info-block">
+            <h4>Part of Speech</h4>
+            <p id="modal-pos">—</p>
+          </div>
+          <div class="info-block">
+            <h4>Meaning</h4>
+            <p id="modal-meaning">Loading...</p>
+          </div>
+          <div class="info-block">
+            <h4>Origin / Etymology</h4>
+            <p id="modal-origin">Loading...</p>
+          </div>
+          <div class="info-block">
+            <h4>Example Sentence</h4>
+            <p id="modal-example">—</p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" id="modal-btn-speak">🔊 Speak</button>
+          <button class="btn btn-ghost btn-sm" id="modal-btn-bookmark">★ Bookmark</button>
+          <button class="btn btn-success btn-sm" id="modal-btn-master">✓ Master</button>
+          <button class="btn btn-primary btn-sm" id="modal-btn-quiz">Quiz This Word</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast hidden" id="toast"></div>
+  </div>
+
+  <script src="data/words.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/voice.js"></script>
+  <script src="js/dictionary.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
