@@ -344,8 +344,7 @@
           <div class="fetcher-info">
             <h3>Offline Meaning & Origin Cache</h3>
             <p>
-              SpellBee Studio fetches real definitions &amp; etymologies on demand from <strong>Free Dictionary API</strong> and <strong>Wiktionary</strong> and caches them in your browser.
-              You can also batch-fetch words ahead of time so they load instantaneously!
+              SpellBee Studio combines a curated rare-word pack with live lookups from <strong>Free Dictionary API</strong>, <strong>Wiktionary</strong>, <strong>WordNet (Datamuse)</strong>, and <strong>Wikipedia</strong> (plus automatic British→US spelling fallback), caching everything in your browser!
             </p>
             <div class="progress-bar">
               <div class="progress-fill" id="fetch-progress-fill" style="width: 0%"></div>
@@ -494,6 +493,7 @@
           </div>
         </div>
         <div class="modal-footer">
+          <button class="btn btn-ghost btn-sm" id="modal-btn-refresh" title="Re-fetch meaning, origin, and sentence from all sources">↻ Re-fetch</button>
           <button class="btn btn-ghost btn-sm" id="modal-btn-speak">🔊 Speak</button>
           <button class="btn btn-ghost btn-sm" id="modal-btn-bookmark">★ Bookmark</button>
           <button class="btn btn-success btn-sm" id="modal-btn-master">✓ Master</button>
@@ -507,6 +507,7 @@
   </div>
 
   <script src="data/words.js"></script>
+  <script src="data/extra_dict.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/voice.js"></script>
   <script src="js/dictionary.js"></script>

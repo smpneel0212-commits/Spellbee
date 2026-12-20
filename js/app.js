@@ -417,19 +417,34 @@
   }
 
   // ==================== WORD BANK / EXPLORER ====================
+  function getGoodCachedCount() {
+    let count = 0;
+    for (const item of WORDS) {
+      const k = item.w.toLowerCase();
+      const extra = window.SPELLBEE_EXTRA_DICT?.[k];
+      const c = window.SpellStorage.getCached(k);
+      if ((extra && extra.definition) || window.SpellDict.hasGoodDefinition(c)) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   function updateFetchProgress() {
-    const cached = window.SpellStorage.getCachedCount();
+    const cached = getGoodCachedCount();
     const pct = Math.min(100, Math.round((cached / WORDS.length) * 100));
     $("fetch-progress-fill").style.width = `${pct}%`;
-    $("fetch-status").textContent = `${cached.toLocaleString()} of ${WORDS.length.toLocaleString()} words cached locally (${pct}%).`;
+    $("fetch-status").textContent = `${cached.toLocaleString()} of ${WORDS.length.toLocaleString()} words have meanings cached locally (${pct}%).`;
   }
 
   async function startBatchFetch() {
     if (state.fetching) return;
     const limit = parseInt($("fetch-batch-size").value, 10) || 50;
     const uncached = WORDS.filter((x) => {
-      const c = window.SpellStorage.getCached(x.w);
-      return !c || !c.definition;
+      const k = x.w.toLowerCase();
+      if (window.SPELLBEE_EXTRA_DICT?.[k]) return false;
+      const c = window.SpellStorage.getCached(k);
+      return !window.SpellDict.hasGoodDefinition(c);
     }).slice(0, limit);
 
     if (uncached.length === 0) {
@@ -791,6 +806,21 @@
     $("btn-close-modal").addEventListener("click", () => $("word-modal").classList.add("hidden"));
     $("word-modal").addEventListener("click", (e) => {
       if (e.target === $("word-modal")) $("word-modal").classList.add("hidden");
+    });
+    $("modal-btn-refresh")?.addEventListener("click", async () => {
+      if (!state.modalWord) return;
+      $("modal-meaning").textContent = "Re-fetching from all sources...";
+      $("modal-origin").textContent = "Searching etymology...";
+      const entry = await window.SpellDict.lookup(state.modalWord.w, true);
+      if (state.modalWord) {
+        $("modal-phonetic").textContent = entry.phonetic || "";
+        $("modal-pos").textContent = entry.partOfSpeech || "—";
+        $("modal-meaning").textContent = entry.definition || "—";
+        $("modal-origin").textContent = entry.origin || "—";
+        $("modal-example").textContent = entry.example || "No example sentence available.";
+        refreshExplorer();
+        showToast(`Refreshed "${state.modalWord.w}"`);
+      }
     });
     $("modal-btn-speak").addEventListener("click", () => state.modalWord && window.SpellVoice.speakWord(state.modalWord.w, false));
     $("modal-btn-bookmark").addEventListener("click", () => {
